@@ -7266,7 +7266,18 @@ function syncChrome(){
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncChrome)}catch(e){}
 syncChrome();
 let kaA=null,kaArt_='',kaHook=false;
-function kaWav(){const sr=8000,n=sr*2,buf=new ArrayBuffer(44+n),v=new DataView(buf),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128+(i%400<2?1:0));return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}))}
+/* 保活音轨必须让系统认为「正在播放」，又不能被人听见。
+   Chrome 把低于约 -72.25 dBFS 的输出当成静音，纯 0 缓冲会被后台冻结。
+   旧实现是 8-bit，静音为 128，每 400 个采样（50ms）有 2 个采样 +1。
+   8-bit 最小步进已是满幅的 1/128（约 -42 dB），窄脉冲是宽带咔嗒，打开保活时听得见。
+   这里改为 16-bit、40 Hz 正弦、幅度 24：RMS 约 -66 dBFS，高于静音阈值；
+   40 Hz 在这个电平低于手机扬声器和人耳听阈。2 秒正好 80 个周期，循环没有接缝咔嗒。 */
+function kaWav(){
+ const sr=8000,n=sr*2,amp=24,bytes=n*2,buf=new ArrayBuffer(44+bytes),v=new DataView(buf),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+bytes,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,bytes,true);
+ for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.round(amp*Math.sin(2*Math.PI*i/200)),true);
+ return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
 function kaArtMake(){try{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#111';x.fillRect(0,0,256,256);x.fillStyle='#fff';x.font='bold 64px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Mio',128,128);return c.toDataURL('image/png')}catch(e){return''}}
 function kaMeta(title,artist){try{if(!('mediaSession' in navigator))return;if(typeof MS!=='undefined'&&MS&&MS.playing)return;navigator.mediaSession.metadata=new MediaMetadata({title:title||'Mio水汪汪',artist:artist||'保持在线中',album:'Mio水汪汪',artwork:kaArt_?[{src:kaArt_,sizes:'256x256',type:'image/png'}]:[]});navigator.mediaSession.playbackState='playing'}catch(e){}}
 async function keepAlive(on){
