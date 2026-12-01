@@ -4557,7 +4557,7 @@ function setupDesktopGestures(){const home=$('#v-home');homeDragSetup(home);home
 
 /* nav */
 let stack=['home'],cur=null,T=0,PID='me';
-let hbN=0,hbStack=[],hbModals=[],hbPopQuiet=0,hbApplying=0,hbDeferOpen=[],hbSwallow=0;
+let hbN=0,hbStack=[],hbModals=[],hbPopQuiet=0,hbApplying=0,hbDeferOpen=[],hbSwallow=0,hbQuietQ=[];
 
 /* ===== 共读 App (cr) ===== */
 function fmCardHTML(c){return `<div class="fcard"><small>论坛帖文</small><div><b>${esc(c.name)}</b> <span>@${esc(c.handle)}</span></div><div class="fct">${esc(c.text)}</div></div>`}
@@ -5393,9 +5393,12 @@ const R={iff:()=>iffRender(),mcp:()=>mcpRender(),preset:()=>prRender(),offline:(
 function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));if(push){stack.push(v);hbPush('nav')}R[v]()}
 function back(){
+  hbHeal();
   if(!hbApplying && hbModals.length && hbStack[hbStack.length-1]==='modal'){hbCloseOne(hbModals[hbModals.length-1].el,true);return}
   if(!hbActNav())return;
-  if(!hbApplying && hbN>0 && hbStack[hbStack.length-1]==='nav'){hbStack.pop();hbN--;hbHistBack()}
+  if(hbApplying||hbN<=0||!hbStack.length)return;
+  const k=hbStack[hbStack.length-1];
+  if(k==='nav'||k==='skip'||(k==='modal'&&!hbModals.length)){hbStack.pop();hbN--;hbHistBack()}
 }
 document.addEventListener('click',e=>{
   const q=s=>e.target.closest(s);let x;
@@ -10563,7 +10566,7 @@ try{dcwApply()}catch(e){console.error(e)}
  render();
 })();
 /* ===== v115 悬浮球：切换 API 预设 / 回主画面 ===== */
-function fballGoHome(){if(stack[stack.length-1]==='home')return toast('已经在主画面了');stack=['home'];go('home',false)}
+function fballGoHome(){if(stack[stack.length-1]==='home')return toast('已经在主画面了');stack=['home'];go('home',false);hbHeal()}
 function fbSheet(o){
   const old=document.querySelector('.fbs-mask');if(old)old.remove();
   const ic={home:'<path d="M4 11.5 12 5l8 6.5"/><path d="M6 10.5V19h12v-8.5"/>',swap:'<path d="M5 8h13l-3-3"/><path d="M19 16H6l3 3"/>',chev:'<path d="M9 6l6 6-6 6"/>',back:'<path d="M15 6l-6 6 6 6"/>',chat:'<path d="M5 6.5h14v9H10l-4 3.5v-3.5H5z"/>',ck:'<path d="M6 12.5l4 4 8-9"/>'};
@@ -10579,7 +10582,7 @@ function fballPresets(){
   if(!S.apiPresets.length)return toast('还没有接口预设，请先在「设置 → 模型与接口」里保存一个');
   fbSheet({title:'切换接口预设',pick:1,back:fballMenu,items:S.apiPresets.map(p=>({label:p.name,sub:p.model||'',on:!!pzApi.active(p),run:()=>{pzApi.apply(p);toast('已切换：'+p.name+(p.model?' · '+p.model:''))}}))});
 }
-function fballLastChat(){const id=S.cfg.lastChat||cur,p=id&&P(id);if(!p)return toast('还没有聊过的角色');if(stack[stack.length-1]==='chat'&&cur===id)return toast('已经在这个聊天里了');cur=id;stack=['home'];go('chat')}
+function fballLastChat(){const id=S.cfg.lastChat||cur,p=id&&P(id);if(!p)return toast('还没有聊过的角色');if(stack[stack.length-1]==='chat'&&cur===id)return toast('已经在这个聊天里了');cur=id;stack=['home'];go('chat');hbHeal()}
 function fballMenu(){
   const a=S.apiPresets.find(p=>pzApi.active(p)),lc=P(S.cfg.lastChat||cur);
   fbSheet({title:'悬浮球',items:[{icon:'chat',label:'回到上次聊天',sub:lc?(lc.name||'未命名联系人'):'',run:fballLastChat},{icon:'home',label:'回到主画面',run:fballGoHome},{icon:'swap',label:'切换接口预设',sub:a?'当前：'+a.name+(a.model?' · '+a.model:''):'',run:fballPresets}]});
@@ -10717,7 +10720,7 @@ async function xkReply(card,regen){if(XK.busy)return;const c=XK.c,u=XK.u||{};if(
  XK.busy='';XK.stick=1;xkDraw()}
 function xkToChat(card,n){const th=card.th.slice(0,n||card.th.length);const c=XK.c,p=XK.p,un=(XK.u&&XK.u.name)||'我',cn=c.name||'char',era=XK_ERA[xkEra(p)];if(!th.length)return toast('这张卡片还没有内容');
  (S.chats[c.id]=S.chats[c.id]||[]).push({role:'user',content:'[用户把心迹·时空对话的一张卡片发回了聊天]\n时期：'+era[1]+(p.name?'·'+p.name:'')+'\n议题：'+card.q+'\n'+th.map(x=>(x.by==='me'?un:cn)+'：'+x.t).join('\n'),xj:{topic:card.topic,q:card.q,era:era[0]+(p.name?' · '+p.name:''),un,cn,th:th.map(x=>({by:x.by,t:x.t}))},t:Date.now()});
- save();toast('已发回聊天');$$('#v-xinji .xk-tk').forEach(x=>x.remove());XK.p=null;cur=c.id;stack=['home'];go('chat')}
+ save();toast('已发回聊天');$$('#v-xinji .xk-tk').forEach(x=>x.remove());XK.p=null;cur=c.id;stack=['home'];go('chat');hbHeal()}
 /* ===== /时空对话 ===== */
 
 /* ===== /心迹 ===== */
@@ -11310,10 +11313,52 @@ function hbPush(kind){
   hbStack.push(kind||'nav');hbN++;
   try{history.pushState({hb:hbN,k:kind||'nav'},'')}catch(e){hbStack.pop();hbN--}
 }
+function hbNavNeed(){
+  let n=Math.max(0,(stack.length||1)-1),top=stack[stack.length-1];
+  if(top==='settings'&&settingsPage!=='main')n++;
+  if(top==='cset'&&csetPage==='memory')n++;
+  return n;
+}
+function hbDropDead(){
+  for(let i=hbModals.length-1;i>=0;i--){
+    const el=hbModals[i]&&hbModals[i].el;
+    if(!el||!el.isConnected){if(el&&el.dataset)delete el.dataset.hbLive;hbModals.splice(i,1)}
+  }
+}
+/* history.back() 有时不触发 popstate（已经在历史栈底、或这次返回被丢掉）。
+   hbPopQuiet 若一直不清，之后每一次系统返回都会被吞掉，直到刷新。 */
+function hbQuietArm(k){
+  for(let i=0;i<k;i++){
+    const token={};
+    hbQuietQ.push(token);hbPopQuiet++;
+    setTimeout(()=>{
+      const j=hbQuietQ.indexOf(token);
+      if(j<0)return;
+      hbQuietQ.splice(j,1);
+      hbPopQuiet=Math.max(0,hbPopQuiet-1);
+      hbFlushDefer();
+    },1000);
+  }
+}
+function hbQuietFail(k){
+  for(let i=0;i<k&&hbQuietQ.length;i++)hbQuietQ.pop();
+  hbPopQuiet=Math.max(0,hbPopQuiet-k);
+}
 function hbHistBack(n){
   n=n||1;if(n<=0)return;
-  hbPopQuiet++;
-  try{if(n===1)history.back();else history.go(-n)}catch(e){hbPopQuiet=Math.max(0,hbPopQuiet-1)}
+  hbQuietArm(n);
+  try{if(n===1)history.back();else history.go(-n)}catch(e){hbQuietFail(n)}
+}
+/* 页面栈和 history 记账对不上时（悬浮球回主屏、心迹发回聊天会直接改 stack），
+   丢掉多余的 nav 记账。不调用 history.go，避免把 PWA 退出去。 */
+function hbHeal(){
+  hbDropDead();
+  if(hbApplying||hbPopQuiet||hbModals.length)return;
+  if(hbStack.some(k=>k!=='nav')){if(hbN>hbStack.length)hbN=hbStack.length;return}
+  const need=hbNavNeed();
+  if(hbStack.length>need){hbStack.splice(0,hbStack.length-need);hbN=hbStack.length}
+  else if(need===0&&!(history.state&&history.state.hb)){hbStack.length=0;hbN=0;hbDeferOpen.length=0}
+  else if(hbN>hbStack.length)hbN=hbStack.length;
 }
 function hbActNav(){
   if(stack[stack.length-1]==='cset'&&csetPage==='memory'){csetPage='main';rCset();return true}
@@ -11322,6 +11367,7 @@ function hbActNav(){
   stack.pop();go(stack[stack.length-1]||'home',false);return true
 }
 function hbCanBack(){
+  hbDropDead();
   if(hbModals.length)return true;
   if(stack[stack.length-1]==='cset'&&csetPage==='memory')return true;
   if(stack[stack.length-1]==='settings'&&settingsPage!=='main')return true;
@@ -11402,15 +11448,21 @@ function hbFlushDefer(){
   els.forEach(hbArm);
 }
 addEventListener('popstate',()=>{
-  if(hbPopQuiet){hbPopQuiet--;hbFlushDefer();return}
+  if(hbPopQuiet){hbPopQuiet--;if(hbQuietQ.length)hbQuietQ.shift();hbFlushDefer();return}
   if(hbN<=0)return;
   hbN--;
   const kind=hbStack.pop();
   hbApplying++;
   try{
-    if(kind==='modal'){const rec=hbModals.pop();if(rec){delete rec.el.dataset.hbLive;hbDismissEl(rec.el)}}
-    else hbActNav();
+    if(kind==='modal'){
+      const rec=hbModals.pop();
+      if(rec&&rec.el){
+        if(rec.el.dataset)delete rec.el.dataset.hbLive;
+        if(rec.el.isConnected)hbDismissEl(rec.el);
+      }
+    }else if(kind!=='skip') hbActNav();
   }finally{hbApplying--}
+  if(!hbApplying&&!hbPopQuiet&&!hbModals.length&&hbNavNeed()===0)hbHeal();
 });
 (function hbInstall(){
   const st=document.createElement('style');st.id='hb-swipe';
@@ -11424,8 +11476,8 @@ addEventListener('popstate',()=>{
 
 /* 从屏幕左右边缘横滑返回，页面跟手滑出。不接管输入框、文字选择、可横向滚动的内容，以及已有的左滑操作。 */
 (function hbEdgeSwipe(){
-  const EDGE=24,TRIGGER=72;
-  let g=null,mv=null,up=null,busy=false;
+  const EDGE=40,TRIGGER=72;
+  let g=null,mv=null,up=null,busy=false,busyAt=0,pend=null,teEl=null,teFn=null;
   function skip(el,side){
     if(!el||!el.closest)return false;
     if(el.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]'))return true;
@@ -11452,7 +11504,7 @@ addEventListener('popstate',()=>{
   function curView(){return document.getElementById('v-'+(stack[stack.length-1]||'home'))}
   function prep(s){
     const modal=hbStack[hbStack.length-1]==='modal'&&hbModals.length?hbModals[hbModals.length-1].el:null;
-    if(modal&&(modal.isConnected||modal.classList.contains('on'))){s.type='modal';s.el=modal;return}
+    if(modal&&(modal.isConnected||modal.classList.contains('on'))){s.type='modal';s.el=modal;s.el.dataset.hbDrag='1';return}
     const cur=curView();if(!cur)return;
     if(stack[stack.length-1]==='settings'&&settingsPage!=='main'){
       const sub=[...cur.querySelectorAll('.body')].find(e=>e.id!=='settings-main'&&e.style.display!=='none');
@@ -11462,6 +11514,7 @@ addEventListener('popstate',()=>{
         main.style.display='block';
         sub.style.position='fixed';sub.style.left='0';sub.style.top='0';sub.style.width='100%';sub.style.height='100%';
         sub.style.zIndex='5';sub.style.background='var(--bg,#fff)';sub.style.margin='0';
+        s.el.dataset.hbDrag='1';
         return;
       }
     }
@@ -11472,6 +11525,7 @@ addEventListener('popstate',()=>{
       if(prev&&prev!==cur){s.prev=prev;prev.classList.add('on','hb-under');prev.style.transition='none';prev.style.transform='translate3d(-28%,0,0)'}
     }
     cur.style.zIndex='2';cur.style.transition='none';cur.style.boxShadow='-14px 0 36px rgba(0,0,0,.16)';
+    s.el.dataset.hbDrag='1';
   }
   function cleanup(s){
     document.documentElement.classList.remove('hb-nav');
@@ -11480,7 +11534,7 @@ addEventListener('popstate',()=>{
       s.prev.style.transform='';s.prev.style.transition='';s.prev.style.zIndex='';
       if(s.prev.id!=='v-'+(stack[stack.length-1]||'home'))s.prev.classList.remove('on');
     }
-    if(s.el)['transform','transition','boxShadow','zIndex','position','left','top','right','bottom','width','height','background','margin','willChange'].forEach(p=>{s.el.style[p]=''});
+    if(s.el){delete s.el.dataset.hbDrag;['transform','transition','boxShadow','zIndex','position','left','top','right','bottom','width','height','background','margin','willChange'].forEach(p=>{s.el.style[p]=''})}
     if(s.main&&!s.keepMain)s.main.style.display=s.mainDisp==null?'':s.mainDisp;
   }
   function finish(s,commit){
@@ -11492,34 +11546,81 @@ addEventListener('popstate',()=>{
     if(mv){document.removeEventListener('touchmove',mv,true);mv=null}
     if(up){document.removeEventListener('touchend',up,true);document.removeEventListener('touchcancel',up,true);up=null}
   }
+  function hbSweepDrag(){
+    document.documentElement.classList.remove('hb-nav');
+    document.querySelectorAll('[data-hb-drag]').forEach(el=>{
+      delete el.dataset.hbDrag;
+      ['transform','transition','boxShadow','zIndex','position','left','top','right','bottom','width','height','background','margin','willChange'].forEach(p=>{el.style[p]=''});
+    });
+    document.querySelectorAll('.view.hb-under').forEach(el=>{
+      el.classList.remove('hb-under');
+      el.style.transform='';el.style.transition='';el.style.zIndex='';
+      if(el.id!=='v-'+(stack[stack.length-1]||'home'))el.classList.remove('on');
+    });
+  }
+  /* 切到后台、或上一次 touchend 丢了时，清掉跟手状态。已松手并判定返回的动画会补完返回。 */
+  function hbGestureReset(){
+    const s=g,p=pend;
+    g=null;pend=null;off();busy=false;hbSwallow=0;
+    if(teEl&&teFn){try{teEl.removeEventListener('transitionend',teFn)}catch(_){}teEl=null;teFn=null}
+    if(p&&p.commit&&!s){try{finish(p.s,true)}catch(_){}}
+    else{
+      if(s&&s.claimed){try{cleanup(s)}catch(_){}}
+      if(p&&p.s){try{cleanup(p.s)}catch(_){}}
+    }
+    hbSweepDrag();
+  }
   function end(cancel){
     const s=g;g=null;off();
     if(!s||!s.claimed)return;
-    busy=true;hbSwallow=Date.now()+450;
-    const ad=Math.abs(s.dx),dt=Math.max(1,Date.now()-s.t0),flick=ad>40&&ad/dt>0.55;
+    busy=true;busyAt=Date.now();hbSwallow=Date.now()+450;
+    const ad=Math.abs(s.dx),dt=Math.max(1,Date.now()-s.t0),flick=ad>28&&ad/dt>0.35;
     const commit=!cancel&&(ad>=TRIGGER||flick);
-    const el=s.el;if(!el){finish(s,false);busy=false;return}
-    const w=el.offsetWidth||innerWidth||360;
-    const to=commit?(s.side==='l'?w:-w):0;
-    el.style.transition='transform .26s cubic-bezier(.32,.72,0,1)';
-    if(s.prev)s.prev.style.transition='transform .26s cubic-bezier(.32,.72,0,1)';
-    requestAnimationFrame(()=>{
-      if(!el.isConnected&&s.type!=='modal'){finish(s,commit);busy=false;return}
-      el.style.transform='translate3d('+to+'px,0,0)';
-      if(s.prev)s.prev.style.transform=commit?'translate3d(0,0,0)':'translate3d(-28%,0,0)';
-    });
+    const el=s.el;
+    const release=()=>{busy=false;pend=null};
+    if(!el){try{finish(s,false)}catch(_){}release();return}
+    pend={s,commit};
     let ran=false;
-    const done=ev=>{if(ran)return;if(ev&&ev.type==='transitionend'&&ev.target!==el)return;ran=true;el.removeEventListener('transitionend',done);finish(s,commit);busy=false};
-    el.addEventListener('transitionend',done);
-    setTimeout(done,360);
+    const done=ev=>{
+      if(ev&&ev.type==='transitionend'){
+        if(ev.target!==el)return;
+        if(ev.propertyName&&ev.propertyName!=='transform')return;
+      }
+      if(ran||!pend||pend.s!==s)return;ran=true;
+      try{el.removeEventListener('transitionend',done)}catch(_){}
+      if(teFn===done){teEl=null;teFn=null}
+      try{finish(s,commit)}catch(_){}
+      release();
+    };
+    setTimeout(()=>{if(busy&&pend&&pend.s===s)done()},900);
+    try{
+      const w=el.offsetWidth||innerWidth||360;
+      const to=commit?(s.side==='l'?w:-w):0;
+      el.style.transition='transform .26s cubic-bezier(.32,.72,0,1)';
+      if(s.prev)s.prev.style.transition='transform .26s cubic-bezier(.32,.72,0,1)';
+      requestAnimationFrame(()=>{
+        if(!pend||pend.s!==s)return;
+        if(!el.isConnected&&s.type!=='modal'){done();return}
+        try{
+          el.style.transform='translate3d('+to+'px,0,0)';
+          if(s.prev)s.prev.style.transform=commit?'translate3d(0,0,0)':'translate3d(-28%,0,0)';
+        }catch(_){done()}
+      });
+      teEl=el;teFn=done;
+      el.addEventListener('transitionend',done);
+      setTimeout(done,420);
+    }catch(_){done()}
   }
   function move(e){
     if(!g||!e.touches||!e.touches.length)return;
     const t=e.touches[0],dx=t.clientX-g.x0,dy=t.clientY-g.y0;
     if(!g.claimed){
-      if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+      const ax=Math.abs(dx),ay=Math.abs(dy);
+      if(ax<10&&ay<10)return;
       const inward=g.side==='l'?dx>0:dx<0;
-      if(!inward||Math.abs(dx)<Math.abs(dy)*1.15){g=null;off();return}
+      if(ay>=12&&ay>ax*1.25){g=null;off();return}
+      if(!inward&&ax>=12&&ax>ay){g=null;off();return}
+      if(!(inward&&ax>=10&&ax>=ay*0.75))return;
       g.claimed=1;document.documentElement.classList.add('hb-nav');prep(g);
       if(!g.el){g=null;off();document.documentElement.classList.remove('hb-nav');return}
     }
@@ -11533,18 +11634,36 @@ addEventListener('popstate',()=>{
     if(e.cancelable)e.preventDefault();
   }
   document.addEventListener('touchstart',e=>{
-    if(g||busy||!hbCanBack()||!e.touches||e.touches.length!==1)return;
+    if(g){
+      let live=false;
+      const ts=e.touches||[];
+      for(let i=0;i<ts.length;i++) if(ts[i].identifier===g.tid) live=true;
+      if(live)return;
+      hbGestureReset();
+    }
+    if(busy){
+      if(Date.now()-busyAt<600)return;
+      hbGestureReset();
+    }
+    if(!e.touches||e.touches.length!==1)return;
     const t=e.touches[0],w=innerWidth||360;
     const side=t.clientX<=EDGE?'l':(t.clientX>=w-EDGE?'r':'');
     if(!side)return;
+    hbHeal();
+    if(!hbCanBack())return;
     const el=e.target;
     if(skip(el,side)||inHScroll(el,side))return;
-    g={x0:t.clientX,y0:t.clientY,t0:Date.now(),side,dx:0,claimed:false,done:false};
+    g={x0:t.clientX,y0:t.clientY,t0:Date.now(),tid:t.identifier,side,dx:0,claimed:false,done:false};
     mv=move;up=ev=>end(ev.type==='touchcancel');
     document.addEventListener('touchmove',mv,{passive:false,capture:true});
     document.addEventListener('touchend',up,true);
     document.addEventListener('touchcancel',up,true);
   },{passive:true,capture:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden') hbGestureReset();
+    else if(!g&&!busy) hbHeal();
+  });
+  window.addEventListener('pagehide',()=>hbGestureReset());
 })();
 })();
 </script>
