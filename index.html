@@ -3382,7 +3382,7 @@ const OF_HONEST=/身体[^。！？!?\n]{0,10}诚实|诚实[^。！？!?\n]{0,4}�
 function ofScrub(t){return String(t||'').split('\n').filter(l=>!OF_META.test(l.trim())).map(l=>l.replace(/[^。！？!?…\n]*[。！？!?…]*/g,s=>OF_HONEST.test(s)?'':s)).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
 
 const ofS=()=>S.off||(S.off={char:'',tab:'main',fanSub:'gen',by:{}});
-function ofD(){const o=ofS();if(!o.char)return null;const k=(S.activeUserProfile||'u')+'|'+o.char;const d=o.by[k]||(o.by[k]={msgs:[],mem:[],fan:[],fav:[],lastSum:0,auto:true,every:30});d.msgs=d.msgs||[];d.mem=d.mem||[];d.fan=d.fan||[];d.fav=d.fav||[];d.scenes=d.scenes||[];d.sceneNo=d.sceneNo||0;return d}
+function ofD(){const o=ofS();if(!o.char)return null;const k=(S.activeUserProfile||'u')+'|'+o.char;const d=o.by[k]||(o.by[k]={msgs:[],mem:[],fan:[],fav:[],lastSum:0,auto:true,every:30});d.msgs=d.msgs||[];d.mem=d.mem||[];d.fan=d.fan||[];d.fav=d.fav||[];d.scenes=d.scenes||[];d.sceneNo=d.sceneNo||0;d.styles=d.styles||[];return d}
 function offlineCtx(p){try{const o=S.off,d=o&&o.by&&o.by[(S.activeUserProfile||'u')+'|'+p.id];if(!d)return'';const mem=(d.mem||[]).slice(-5).map(m=>{const t=m.createdAt?new Date(m.createdAt).toLocaleDateString('zh-CN'):'';return(t?'['+t+'] ':'')+String(m.text||'').trim().slice(0,600)}).join('\n---\n').slice(-3000);return mem?'【线下记忆】这是你和用户线下面对面相处时发生的事。线下和线上是同一条时间线，线下发生的一切你都清楚、都记得，线上聊天时也一样：\n'+mem:''}catch(e){return''}}
 function offlineTail(p,h){try{const o=S.off,d=o&&o.by&&o.by[(S.activeUserProfile||'u')+'|'+p.id];if(!d)return'';const cur0=(d.msgs||[]).filter(m=>m&&m.content),pv=(d.scenes||[]).slice(-1)[0],ms=(cur0.length<4&&pv?[...(pv.msgs||[]).filter(m=>m&&m.content),...cur0]:cur0);if(!ms.length&&!(d.mem||[]).length)return'';
  const lastOf=ms.filter(m=>m.t).slice(-1)[0],t0=lastOf?lastOf.t:(((d.mem||[]).slice(-1)[0]||{}).createdAt||0);
@@ -3430,7 +3430,7 @@ function ofSend(){if(OF.busy){if(OF.kind==='main'&&OF.ctl)ofStop();else toast('�
 function ofSys(p){
   const online=(S.chats[p.id]||[]).slice(-14).map(m=>(m.t?'['+tsAI(m.t)+'] ':'')+(m.role==='user'?(S.me.name||'用户'):p.name)+'：'+qc(m)).join('\n');
   const dd=ofD();let sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...dd.msgs.slice(-6)],false,{noTr:true,wbIds:dd.wb||undefined})[0].content;
-  sys+='\n\n【线下模式】\n'+prFill('off',p,dd);sys+='\n\n'+OFF_RULE;
+  sys+='\n\n【线下模式】\n'+prFill('off',p,dd);{const _st=ofStyle(dd);if(_st)sys+='\n\n'+_st}sys+='\n\n'+OFF_RULE;
   if(ofForeign(p))sys+=ofTrNote(p,0);
   if(online)sys+='\n\n【最近的线上聊天】线上和线下是同一条时间线，下面是线上刚发生的事，你都记得；线下场景自然承接这些（聊过的话题、约定、情绪），但本次线下剧情往哪走仍以线下对话为准，不要被线上的旧话题拖着走。\n'+online;
   return sys;
@@ -3451,7 +3451,8 @@ async function ofGen(mode,note,idx){
     else if(hist[0].role==='assistant')hist.unshift({role:'user',content:'（线下场景开始）'});
     if(hist[hist.length-1].role==='assistant')hist.push({role:'user',content:mode==='cont'?'（请紧接上文继续往下写，不要重复已有内容，不要总结，不要重新开头。）':'（请继续推进这一幕。）'});
     if(note){const tip='（重回要求：上一版回复已丢弃，请重新写这一轮。上一版的问题与改进方向：'+note+'。请保持人设与剧情连贯，不要提及这条说明。）';hist[hist.length-1].content+='\n\n'+tip}
-    const out=ofScrub(String(await ask([{role:'system',content:ofSys(p)},...hist],t=>{OF.lt=base?base+sep+t:t;draw(OF.lt)},undefined,undefined,OF.ctl.signal)||'').trim());
+    const _om=[{role:'system',content:ofSys(p)},...hist];window.__lastPrompt={t:Date.now(),id:p.id,msgs:_om};
+    const out=ofScrub(String(await ask(_om,t=>{OF.lt=base?base+sep+t:t;draw(OF.lt)},undefined,undefined,OF.ctl.signal)||'').trim());
     if(!out)throw new Error('模型没有返回内容');
     if(base){const l=d.msgs[d.msgs.length-1];l.content=base+sep+out}else d.msgs.push({role:'assistant',content:out,t:Date.now()});
     save();
@@ -3526,6 +3527,7 @@ function ofPov(d){const n=S.me.name||'用户',k=d&&d.pov||'3';
   if(k==='1')return '用第一人称写：「我」就是你自己（角色），写你的动作、神态、心理和所见所闻，称呼用户为「你」或用户的名字（'+n+'）；每一句叙述都要写出主语（我/你），不要省略主语，不要写成没有主语的碎句。';
   if(k==='2')return '用第二人称写：用「你」指代用户（'+n+'），角色（你自己）用自己的名字或「他/她」；只叙述你对用户做了什么、用户外在可见的反应和环境，不替用户决定动作、台词或内心；每一句叙述都要写出主语，不要省略主语，不要写成没有主语的碎句。';
   return '用第三人称写动作、神态、环境和心理，每一句叙述都必须写出主语：用你的名字或「他/她」，提到用户时用用户的名字；不要省略主语，不要写成没有主语的碎句。'}
+function ofStyle(d){const t=String(d&&d.style||'').trim();if(!t)return'';return '【文风】以下是用户指定的写法，优先于上文里的通用叙述风格（腔调、描写密度、文艺或口语）。没提到的方面仍按预设、人称和字数；如果这里明确写了视角或人称，以这里为准。不要改动人物设定和世界书，也不要改预设里与文风无关的规则。和人设冲突时仍以人设为准。\n'+t}
 function ofSettings(){
   const d=ofD(),p=P(ofS().char),w=$('#v-offline .of-wrap');if(!d||!p||!w)return;
   const ov=document.createElement('div');ov.className='of-ov';
@@ -3534,13 +3536,22 @@ function ofSettings(){
   ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">设置</button></h1></div><div class="of-fan">
     <div class="of-gh">叙述人称</div><div class="of-g"><div class="of-r"><div class="of-m3" id="of-pov">${[['1','第一人称'],['2','第二人称'],['3','第三人称']].map(([k,l])=>`<button data-k="${k}" class="${pov===k?'on':''}" type="button">${l}</button>`).join('')}</div></div></div>
     <div class="of-gh">每次回复字数（仅线下，番外不限制）</div><div class="of-g"><div class="of-r"><span>最少字数（0 = 不限）</span><input class="of-num" id="of-lmin" type="number" min="0" max="20000" value="${d.lenMin===undefined?150:d.lenMin}"></div><div class="of-r"><span>最多字数（0 = 不限）</span><input class="of-num" id="of-lmax" type="number" min="0" max="20000" value="${d.lenMax===undefined?400:d.lenMax}"></div></div>
+    <div class="of-gh">文风</div><div class="of-g" style="padding:12px"><div class="of-chips" id="of-stchips"></div><textarea class="of-css" id="of-style" placeholder="例如：限知视角，描写克制，对白口语，少用比喻。">${esc(d.style||'')}</textarea><p class="of-hint">人称、视角、描写疏密、文艺或口语。留空或点「不使用」则不额外加文风。写好后可存成预设，点一下就能切换。文风加在线下预设之后，只覆盖通用写法；人设、世界书和预设里的其他规则不动。线下回复和番外都会用。</p><div class="of-ops"><button class="of-mini" id="of-sta" type="button">保存并应用</button><button class="of-mini" id="of-stn" type="button">另存为预设</button><button class="of-mini" id="of-str" type="button">重命名</button><button class="of-mini" id="of-std" type="button">删除预设</button></div></div>
     <div class="of-gh">记忆</div><div class="of-g"><label class="of-r"><span>自动总结记忆</span>${sw('of-sa',d.auto!==false)}</label><div class="of-r"><span>总结间隔（线下消息条数）</span><input class="of-num" id="of-ev" type="number" min="10" max="500" value="${d.every||30}"></div><div class="of-r of-tap" id="of-sumnow"><span>立即总结记忆</span><span class="v" id="of-sumv"></span></div><div class="of-r of-tap" id="of-memv"><span>查看 / 编辑记忆</span><span class="v" id="of-memc"></span></div></div>
     <div class="of-gh">世界书</div><div class="of-g"><div class="of-r of-tap" id="of-wbo"><span>生效的世界书</span><span class="v" id="of-wbv">${wbTxt()}</span></div></div>
     ${fr?`<div class="of-gh">翻译</div><div class="of-g"><label class="of-r"><span>显示中文翻译</span>${sw('of-st',d.showTr!==false)}</label></div>`:''}
     <div class="of-gh">线下专属 CSS（与线上美化互不影响）</div><div class="of-g" style="padding:12px"><div class="of-chips" id="of-chips"></div><textarea class="of-css" id="of-css" spellcheck="false" placeholder="例如：.of-b{font-size:16px}">${esc((S.off&&S.off.css)||'')}</textarea><p class="of-hint">可用类名：.of-list .of-m .of-m.me .of-m.ta .of-n .of-na .of-b .of-q（对白下划线） .of-zh .of-or .of-bar .of-in .of-top .of-seg .of-pill .of-card</p><div class="of-ops"><button class="of-mini" id="of-cssa" type="button">保存并应用</button><button class="of-mini" id="of-cssn" type="button">另存为预设</button><button class="of-mini" id="of-cssd" type="button">删除预设</button><button class="of-mini" id="of-cssc" type="button">清空</button><button class="of-mini" id="of-cssi" type="button">导入</button><button class="of-mini" id="of-csse" type="button">导出</button></div></div></div>`;
-  ov.querySelector('#of-ovx').onclick=()=>{ov.remove();ofRender()};
+  ov.querySelector('#of-ovx').onclick=()=>{const el=ov.querySelector('#of-style');if(el)d.style=el.value;saveNow();ov.remove();ofRender()};
   ov.querySelectorAll('#of-pov [data-k]').forEach(b=>b.onclick=()=>{d.pov=b.dataset.k;save();ov.querySelectorAll('#of-pov [data-k]').forEach(x=>x.classList.toggle('on',x===b));toast('下一次生成起生效')});
   {const lm=ov.querySelector('#of-lmin'),lx=ov.querySelector('#of-lmax'),fix=()=>{let a=Math.max(0,Math.min(20000,+lm.value||0)),b=Math.max(0,Math.min(20000,+lx.value||0));if(a&&b&&a>b)b=a;d.lenMin=a;d.lenMax=b;lm.value=a;lx.value=b;save()};lm.onchange=fix;lx.onchange=fix}
+  {const chips=ov.querySelector('#of-stchips'),ta=ov.querySelector('#of-style'),lst=()=>d.styles||[];
+  const draw=()=>{const cur=String(d.style||'').trim();chips.innerHTML='<button class="of-chip'+(!cur?' on':'')+'" data-id="" type="button">不使用</button>'+lst().map(x=>'<button class="of-chip'+(cur&&d.styleId===x.id?' on':'')+'" data-id="'+x.id+'" type="button">'+esc(x.name)+'</button>').join('')};draw();
+  chips.onclick=e=>{const b=e.target.closest('.of-chip');if(!b)return;const x=lst().find(i=>i.id===b.dataset.id);d.styleId=x?x.id:'';d.style=x?x.text:'';ta.value=d.style;save();draw();toast(x?'已切换文风「'+x.name+'」':'不使用文风')};
+  ta.oninput=()=>{d.style=ta.value;if(!ta.value.trim())d.styleId='';saveSoon();draw()};
+  ov.querySelector('#of-sta').onclick=()=>{d.style=ta.value;if(!String(ta.value||'').trim()){d.styleId='';save();draw();toast('不使用文风');return}const u=lst().find(i=>i.id===d.styleId);if(u)u.text=ta.value;save();draw();toast(u?'已保存到文风「'+u.name+'」':'已应用')};
+  ov.querySelector('#of-stn').onclick=()=>{if(!ta.value.trim())return toast('先写点文风再保存预设');sgPrompt('文风名称','','例如：克制口语').then(n=>{n=(n||'').trim();if(!n)return;const x={id:uid(),name:n.slice(0,16),text:ta.value};(d.styles=d.styles||[]).push(x);d.styleId=x.id;d.style=ta.value;save();draw();toast('已保存文风')})};
+  ov.querySelector('#of-str').onclick=()=>{const x=lst().find(i=>i.id===d.styleId);if(!x)return toast('先选中一个文风预设');sgPrompt('文风名称',x.name,'例如：克制口语').then(n=>{n=(n||'').trim();if(!n)return;x.name=n.slice(0,16);save();draw();toast('已重命名')})};
+  ov.querySelector('#of-std').onclick=()=>{const x=lst().find(i=>i.id===d.styleId);if(!x)return toast('先选中一个文风预设');if(!confirm('删除文风「'+x.name+'」？当前文本会保留。'))return;d.styles=d.styles.filter(i=>i.id!==x.id);d.styleId='';save();draw();toast('已删除文风')}}
   ov.querySelector('#of-sa').onchange=e=>{d.auto=e.target.checked;save()};
   ov.querySelector('#of-ev').onchange=e=>{d.every=Math.max(10,Math.min(500,Number(e.target.value)||30));e.target.value=d.every;save()};
   const refMem=()=>{ov.querySelector('#of-sumv').textContent='未总结 '+Math.max(0,d.msgs.length-(d.lastSum||0))+' 条 ›';ov.querySelector('#of-memc').textContent=d.mem.length+' 条 ›'};refMem();
@@ -3607,8 +3618,10 @@ async function ofFanGen(theme,redoId,note){
   OF.busy=1;OF.kind='fan';OF.live='';OF.stopped=0;OF.ctl=new AbortController();const btn=$('#of-fgen'),live=$('#of-flive');if(btn)btn.textContent='终止';if(live){live.style.display='block';live.querySelector('.of-b').innerHTML='<span style="color:var(--sub)">…</span>'}
   try{
     const redoTip=redoId?'\n\n（重回要求：上一版已丢弃，请重新写一篇，不要沿用上一版的情节和措辞。'+(note?'上一版的问题与改进方向：'+note+'。':'')+'不要提及这条说明。）':'';
-    const sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...d.msgs.slice(-6)],false,{noTr:true,wbIds:d.wb||undefined})[0].content+(ofForeign(p)?ofTrNote(p,1):'')+'\n\n【番外创作】请用小说笔法写。'+ofPov(d)+'对白放进引号里（日语用「」，其他语言用“”），为你（'+p.name+'）和用户「'+(S.me.name||'用户')+'」写一篇番外（日常、平行世界、后日谈或某个未被写出的片段都可以），贴合人设和你们已有的关系与共同经历，可自然参考线上聊天和线下记忆，但不要照抄。第一行只写标题（不加书名号、引号、井号），空一行后是正文，正文 500-1000 字。不输出 JSON 和 Markdown，不替用户做过多决定。\n\n'+OFF_RULE;
-    const out=ofScrub(String(await ask([{role:'system',content:sys},{role:'user',content:(theme?('番外主题：'+theme):'（请自由发挥，写一篇番外。）')+redoTip}],t=>{OF.live=t;const l=$('#of-flive .of-b');if(l)l.innerHTML=ofRich(t)},undefined,undefined,OF.ctl.signal)||'').trim());
+    const _st=ofStyle(d);
+    const sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...d.msgs.slice(-6)],false,{noTr:true,wbIds:d.wb||undefined})[0].content+(ofForeign(p)?ofTrNote(p,1):'')+'\n\n【番外创作】请用小说笔法写。'+ofPov(d)+'对白放进引号里（日语用「」，其他语言用“”），为你（'+p.name+'）和用户「'+(S.me.name||'用户')+'」写一篇番外（日常、平行世界、后日谈或某个未被写出的片段都可以），贴合人设和你们已有的关系与共同经历，可自然参考线上聊天和线下记忆，但不要照抄。第一行只写标题（不加书名号、引号、井号），空一行后是正文，正文 500-1000 字。不输出 JSON 和 Markdown，不替用户做过多决定。'+(_st?'\n\n'+_st:'')+'\n\n'+OFF_RULE;
+    const _fm=[{role:'system',content:sys},{role:'user',content:(theme?('番外主题：'+theme):'（请自由发挥，写一篇番外。）')+redoTip}];window.__lastPrompt={t:Date.now(),id:p.id,msgs:_fm};
+    const out=ofScrub(String(await ask(_fm,t=>{OF.live=t;const l=$('#of-flive .of-b');if(l)l.innerHTML=ofRich(t)},undefined,undefined,OF.ctl.signal)||'').trim());
     const lines=out.split('\n'),t0=(lines.shift()||'').replace(/^[#\s《「"“]+|[》」"”\s]+$/g,''),k0=t0.indexOf('|||'),titleOr=k0<0?'':t0.slice(0,k0).trim().slice(0,60),title=(k0<0?t0:(t0.slice(k0+3).trim()||t0.slice(0,k0).trim())).slice(0,60),body=lines.join('\n').trim();
     if(!body)throw new Error('模型没有返回正文');
     {const nx={id:uid(),title,titleOr,body,theme:theme||'',createdAt:Date.now()},k=redoId?d.fan.findIndex(i=>i.id===redoId):-1;if(k>=0)d.fan[k]=nx;else d.fan.unshift(nx)}if(!redoId)OF.theme='';save();toast('番外已生成');
