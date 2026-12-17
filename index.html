@@ -1087,6 +1087,11 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .cs-sum{display:block;padding:22px 16px 18px}
 .cs-sum b{display:block;font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
 .cs-sum small{display:block;margin-top:6px;color:#8e8e93;font-size:13px}
+.cs-mo>summary{list-style:none;cursor:pointer}
+.cs-mo>summary::-webkit-details-marker{display:none}
+.cs-mo>summary .is-chev{transition:transform .2s}
+.cs-mo[open]>summary .is-chev{transform:rotate(90deg)}
+.cs-mo+.cs-mo,.cs-unk{margin-top:10px}
 .is-sw{position:relative;width:51px;height:31px;flex:none}
 .is-sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;z-index:2;cursor:pointer;appearance:none;-webkit-appearance:none}
 .is-sw i{position:absolute;inset:0;border-radius:16px;background:#e9e9ea;transition:background .2s}
@@ -6618,8 +6623,8 @@ function chatMsgTs(m){
   return t;
 }
 function chatDayLabel(k){
-  const y=Math.floor(k/10000),mo=Math.floor(k/100)%100,da=k%100,d=new Date(y,mo-1,da),now=new Date();
-  return (y===now.getFullYear()?mo+'月'+da+'日':y+'年'+mo+'月'+da+'日')+' 星期'+'日一二三四五六'[d.getDay()];
+  const y=Math.floor(k/10000),mo=Math.floor(k/100)%100,da=k%100,d=new Date(y,mo-1,da);
+  return da+'日 星期'+'日一二三四五六'[d.getDay()];
 }
 function chatCountOf(list){
   const days=new Map();let n=0,unk=0;
@@ -6630,13 +6635,16 @@ function chatCountOf(list){
     const d=new Date(t),k=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(),g=days.get(k);
     if(g)g.n++;else days.set(k,{k,n:1});
   });
-  return {n,unk,rows:[...days.values()].sort((a,b)=>b.k-a.k)};
+  const rows=[...days.values()].sort((a,b)=>b.k-a.k),months=[];
+  rows.forEach(r=>{const mk=Math.floor(r.k/100);let g=months.find(m=>m.k===mk);if(!g){g={k:mk,n:0,rows:[]};months.push(g)}g.n+=r.n;g.rows.push(r)});
+  return {n,unk,rows,months};
 }
 function rChatCount(){
   const ttl=document.querySelector('#v-cset .bar h2');if(ttl)ttl.textContent='聊天句数统计';
-  const st=chatCountOf(S.chats[cur]||[]);
-  const rows=st.rows.map(r=>`<div class="is-c"><span class="is-t"><b>${chatDayLabel(r.k)}</b></span><span class="is-v">${r.n} 句</span></div>`).join('')+(st.unk?`<div class="is-c"><span class="is-t"><b>日期未知</b><small>没有可用的发送时间</small></span><span class="is-v">${st.unk} 句</span></div>`:'');
-  $('#cbody').innerHTML=`<div class="is-wrap"><div class="is-g"><div class="cs-sum"><b>${st.n}</b><small>${st.n?'一共 '+st.n+' 句':'还没有聊过'}</small></div></div>${st.n?`<div class="is-h">按日期</div><div class="is-g">${rows}</div>`:''}${st.unk?'<p class="is-f">没有发送时间的消息归在「日期未知」，仍计入上面的总数。</p>':(st.n?'':'<p class="is-f">发出消息之后，这里会按日期列出每天聊了多少句。</p>')}</div>`;
+  const st=chatCountOf(S.chats[cur]||[]),chev=rpSvg('chr');
+  const months=st.months.map((m,i)=>{const y=Math.floor(m.k/100),mo=m.k%100,days=m.rows.map(r=>`<div class="is-c"><span class="is-t"><b>${chatDayLabel(r.k)}</b></span><span class="is-v">${r.n} 句</span></div>`).join('');return `<details class="is-g cs-mo"${i?'':' open'}><summary class="is-c is-tap"><span class="is-t"><b>${y}年${mo}月</b></span><span class="is-v">${m.n} 句</span><span class="is-chev">${chev}</span></summary>${days}</details>`}).join('');
+  const unk=st.unk?`<div class="is-g cs-unk"><div class="is-c"><span class="is-t"><b>日期未知</b><small>没有可用的发送时间</small></span><span class="is-v">${st.unk} 句</span></div></div>`:'';
+  $('#cbody').innerHTML=`<div class="is-wrap"><div class="is-g"><div class="cs-sum"><b>${st.n}</b><small>${st.n?'一共 '+st.n+' 句':'还没有聊过'}</small></div></div>${months?`<div class="is-h">按月份</div>${months}`:''}${unk}${st.unk?'<p class="is-f">没有发送时间的消息归在「日期未知」，仍计入上面的总数。</p>':(st.n?'':'<p class="is-f">发出消息之后，这里会按月份列出每天聊了多少句。</p>')}</div>`;
   $('#cbody').scrollTop=0;
 }
 function rChatMemory(){
