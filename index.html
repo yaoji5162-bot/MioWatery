@@ -1092,6 +1092,7 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .cs-mo>summary .is-chev{transition:transform .2s}
 .cs-mo[open]>summary .is-chev{transform:rotate(90deg)}
 .cs-mo+.cs-mo,.cs-unk{margin-top:10px}
+.dd.msg-flash,.wxt.msg-flash,.narr-row.msg-flash,.recalled-row.msg-flash{animation:msgFlash .75s ease-in-out 2;border-radius:14px}
 .is-sw{position:relative;width:51px;height:31px;flex:none}
 .is-sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;z-index:2;cursor:pointer;appearance:none;-webkit-appearance:none}
 .is-sw i{position:absolute;inset:0;border-radius:16px;background:#e9e9ea;transition:background .2s}
@@ -6622,6 +6623,7 @@ function chatMsgTs(m){
   const y=d.getFullYear();if(y<1970||y>2200)return 0;
   return t;
 }
+function chatDayKey(t){const d=new Date(t);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
 function chatDayLabel(k){
   const y=Math.floor(k/10000),mo=Math.floor(k/100)%100,da=k%100,d=new Date(y,mo-1,da);
   return da+'日 星期'+'日一二三四五六'[d.getDay()];
@@ -6632,7 +6634,7 @@ function chatCountOf(list){
     if(!m||(m.role!=='user'&&m.role!=='assistant'))return;
     n++;
     const t=chatMsgTs(m);if(!t){unk++;return}
-    const d=new Date(t),k=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(),g=days.get(k);
+    const k=chatDayKey(t),g=days.get(k);
     if(g)g.n++;else days.set(k,{k,n:1});
   });
   const rows=[...days.values()].sort((a,b)=>b.k-a.k),months=[];
@@ -6642,10 +6644,28 @@ function chatCountOf(list){
 function rChatCount(){
   const ttl=document.querySelector('#v-cset .bar h2');if(ttl)ttl.textContent='聊天句数统计';
   const st=chatCountOf(S.chats[cur]||[]),chev=rpSvg('chr');
-  const months=st.months.map((m,i)=>{const y=Math.floor(m.k/100),mo=m.k%100,days=m.rows.map(r=>`<div class="is-c"><span class="is-t"><b>${chatDayLabel(r.k)}</b></span><span class="is-v">${r.n} 句</span></div>`).join('');return `<details class="is-g cs-mo"${i?'':' open'}><summary class="is-c is-tap"><span class="is-t"><b>${y}年${mo}月</b></span><span class="is-v">${m.n} 句</span><span class="is-chev">${chev}</span></summary>${days}</details>`}).join('');
+  const months=st.months.map((m,i)=>{const y=Math.floor(m.k/100),mo=m.k%100,days=m.rows.map(r=>`<div class="is-c is-tap" data-cs-day="${r.k}"><span class="is-t"><b>${chatDayLabel(r.k)}</b></span><span class="is-v">${r.n} 句</span><span class="is-chev">${chev}</span></div>`).join('');return `<details class="is-g cs-mo"${i?'':' open'}><summary class="is-c is-tap"><span class="is-t"><b>${y}年${mo}月</b></span><span class="is-v">${m.n} 句</span><span class="is-chev">${chev}</span></summary>${days}</details>`}).join('');
   const unk=st.unk?`<div class="is-g cs-unk"><div class="is-c"><span class="is-t"><b>日期未知</b><small>没有可用的发送时间</small></span><span class="is-v">${st.unk} 句</span></div></div>`:'';
   $('#cbody').innerHTML=`<div class="is-wrap"><div class="is-g"><div class="cs-sum"><b>${st.n}</b><small>${st.n?'一共 '+st.n+' 句':'还没有聊过'}</small></div></div>${months?`<div class="is-h">按月份</div>${months}`:''}${unk}${st.unk?'<p class="is-f">没有发送时间的消息归在「日期未知」，仍计入上面的总数。</p>':(st.n?'':'<p class="is-f">发出消息之后，这里会按月份列出每天聊了多少句。</p>')}</div>`;
   $('#cbody').scrollTop=0;
+  $$('#cbody [data-cs-day]').forEach(el=>el.onclick=e=>{e.stopPropagation();chatJumpDay(+el.dataset.csDay)});
+}
+function chatCloseCset(){
+  let n=0;
+  if(stack[stack.length-1]==='cset'){if(csetPage!=='main')n++;csetPage='main';stack.pop();n++}
+  let left=n;
+  while(left&&hbStack.length&&(hbStack[hbStack.length-1]==='nav'||hbStack[hbStack.length-1]==='skip')){hbStack.pop();hbN=Math.max(0,hbN-1);left--}
+  if(n-left)hbHistBack(n-left);
+  go('chat',false);
+}
+function chatJumpDay(k){
+  const h=S.chats[cur]||[];let idx=-1;
+  for(let i=0;i<h.length;i++){const m=h[i];if(!m||(m.role!=='user'&&m.role!=='assistant'))continue;const t=chatMsgTs(m);if(t&&chatDayKey(t)===k){idx=i;break}}
+  if(idx<0)return toast('这一天的消息已经不在了');
+  window.__showN=window.__showN||{};const need=h.length-idx;if(need>(window.__showN[cur]||150))window.__showN[cur]=need+30;
+  chatCloseCset();
+  const land=()=>{const box=$('#msgs'),el=box&&box.querySelector('[data-i="'+idx+'"]');if(!el)return false;const dv=el.previousElementSibling,mark=dv&&(dv.classList.contains('dd')||dv.classList.contains('wxt'))?dv:el;const pin=()=>{box.scrollTop+=mark.getBoundingClientRect().top-box.getBoundingClientRect().top-4};pin();requestAnimationFrame(pin);mark.classList.remove('msg-flash');void mark.offsetWidth;mark.classList.add('msg-flash');setTimeout(()=>mark.classList.remove('msg-flash'),1600);return true};
+  if(!land())setTimeout(land,80);
 }
 function rChatMemory(){
   const cc=CC(cur);cc.memoryEntries=cc.memoryEntries||[];
