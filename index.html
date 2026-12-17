@@ -1084,6 +1084,9 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .is-c input[type=range]{width:100%;padding:0;background:none;border:0;accent-color:#007aff}
 .is-prof{padding:14px 16px}
 .is-prof .av{width:56px;height:56px;font-size:22px}
+.cs-sum{display:block;padding:22px 16px 18px}
+.cs-sum b{display:block;font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+.cs-sum small{display:block;margin-top:6px;color:#8e8e93;font-size:13px}
 .is-sw{position:relative;width:51px;height:31px;flex:none}
 .is-sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;z-index:2;cursor:pointer;appearance:none;-webkit-appearance:none}
 .is-sw i{position:absolute;inset:0;border-radius:16px;background:#e9e9ea;transition:background .2s}
@@ -5403,7 +5406,7 @@ async function linksPrefetch(h){
   if(bad.length)toast('链接内容读取失败：'+bad[0].err);else if(list.length)toast('已读取链接内容');
 }
 const R={iff:()=>iffRender(),mcp:()=>mcpRender(),preset:()=>prRender(),offline:()=>ofRender(),msgs:()=>msgRender(),couple:()=>cpRender(),coread:()=>crRender(),crread:()=>crReadRender(),music:()=>msRender(),wallet:()=>wlRender(),life:()=>lifeRender(),home:rHome,app:rApp,prof:rProf,chat:draw,deco:rDeco,cset:rCset,css:rCss,personas:rPersonas,worlds:rWorlds,settings:rSettings,roleprompt:rSettings,diary:rDiary,stickers:rProfileStickers,postdetail:rPostDetail,rolephones:rolePhoneRender,desktopcustom:renderDesktopCustomizer};
-function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
+function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v==='cset'&&stack[stack.length-1]!=='cset')csetPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));if(push){stack.push(v);hbPush('nav')}R[v]()}
 function back(){
   hbHeal();
@@ -6604,6 +6607,38 @@ function jump(i){srch(0);const el=$('#msgs [data-i="'+i+'"]');if(!el)return;el.s
 
 /* chat settings */
 let csetPage='main';
+function csetSub(){return csetPage==='memory'||csetPage==='count'}
+function chatMsgTs(m){
+  let t=m&&m.t;if(t==null||t==='')return 0;
+  if(typeof t==='string'){const s=t.trim();if(!s)return 0;const n=+s;if(Number.isFinite(n))t=n;else{const p=Date.parse(s);return Number.isFinite(p)&&p>0?p:0}}
+  if(typeof t!=='number'||!Number.isFinite(t)||t<=0)return 0;
+  if(t<1e11)t*=1000;
+  const d=new Date(t);if(Number.isNaN(+d))return 0;
+  const y=d.getFullYear();if(y<1970||y>2200)return 0;
+  return t;
+}
+function chatDayLabel(k){
+  const y=Math.floor(k/10000),mo=Math.floor(k/100)%100,da=k%100,d=new Date(y,mo-1,da),now=new Date();
+  return (y===now.getFullYear()?mo+'月'+da+'日':y+'年'+mo+'月'+da+'日')+' 星期'+'日一二三四五六'[d.getDay()];
+}
+function chatCountOf(list){
+  const days=new Map();let n=0,unk=0;
+  (list||[]).forEach(m=>{
+    if(!m||(m.role!=='user'&&m.role!=='assistant'))return;
+    n++;
+    const t=chatMsgTs(m);if(!t){unk++;return}
+    const d=new Date(t),k=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(),g=days.get(k);
+    if(g)g.n++;else days.set(k,{k,n:1});
+  });
+  return {n,unk,rows:[...days.values()].sort((a,b)=>b.k-a.k)};
+}
+function rChatCount(){
+  const ttl=document.querySelector('#v-cset .bar h2');if(ttl)ttl.textContent='聊天句数统计';
+  const st=chatCountOf(S.chats[cur]||[]);
+  const rows=st.rows.map(r=>`<div class="is-c"><span class="is-t"><b>${chatDayLabel(r.k)}</b></span><span class="is-v">${r.n} 句</span></div>`).join('')+(st.unk?`<div class="is-c"><span class="is-t"><b>日期未知</b><small>没有可用的发送时间</small></span><span class="is-v">${st.unk} 句</span></div>`:'');
+  $('#cbody').innerHTML=`<div class="is-wrap"><div class="is-g"><div class="cs-sum"><b>${st.n}</b><small>${st.n?'一共 '+st.n+' 句':'还没有聊过'}</small></div></div>${st.n?`<div class="is-h">按日期</div><div class="is-g">${rows}</div>`:''}${st.unk?'<p class="is-f">没有发送时间的消息归在「日期未知」，仍计入上面的总数。</p>':(st.n?'':'<p class="is-f">发出消息之后，这里会按日期列出每天聊了多少句。</p>')}</div>`;
+  $('#cbody').scrollTop=0;
+}
 function rChatMemory(){
   const cc=CC(cur);cc.memoryEntries=cc.memoryEntries||[];
   {const ttl=document.querySelector('#v-cset .bar h2');if(ttl)ttl.textContent='记忆管理'}
@@ -6694,6 +6729,7 @@ function rChatMemory(){
 }
 function rCset(){
   if(csetPage==='memory'){rChatMemory();return;}
+  if(csetPage==='count'){rChatCount();return;}
   {const ttl=document.querySelector('#v-cset .bar h2');if(ttl)ttl.textContent='聊天设置'}
   const p=P(cur),cc=CC(cur);
   $('#cbody').innerHTML=`<div class="is-wrap">
@@ -6748,7 +6784,7 @@ function rCset(){
   <div class="is-h">聊天头像</div>
   <div class="is-g"><div class="is-c is-tap" id="cs-av-char"><div class="av">${av(chatAvU(p,false))}</div><span class="is-t"><b>角色头像</b><small>仅此聊天，不影响联系人页</small></span></div><div class="is-c is-tap" id="cs-av-me"><div class="av">${av(chatAvU(S.me,true))}</div><span class="is-t"><b>我的头像</b><small>从相册或头像库选择</small></span></div></div>
   <div class="is-h">聊天记录</div>
-  <div class="is-g"><div class="is-c is-tap" id="cs-chat-exp"><span class="is-t"><b>导出此聊天记录</b><small>HTML 或 JSON</small></span></div><div class="is-c is-tap" id="cs-chat-imp"><span class="is-t"><b>导入聊天记录</b><small>支持 HTML / JSON</small></span></div></div>
+  <div class="is-g"><div class="is-c is-tap" id="cs-chat-exp"><span class="is-t"><b>导出此聊天记录</b><small>HTML 或 JSON</small></span></div><div class="is-c is-tap" id="cs-chat-imp"><span class="is-t"><b>导入聊天记录</b><small>支持 HTML / JSON</small></span></div><div class="is-c is-tap" id="cs-chat-cnt"><span class="is-t"><b>聊天句数统计</b><small>按日期查看一共聊了多少句</small></span><span class="is-chev">${rpSvg('chr')}</span></div></div>
   <div class="is-h">调试</div>
   <div class="is-g"><div class="is-c is-tap" id="cs-lastp"><span class="is-t"><b>查看发给 AI 的内容</b><small>最近一次回复实际发送的提示词，可搜索</small></span><span class="is-chev">${rpSvg('chr')}</span></div></div>
   <div class="is-h">隐私</div>
@@ -6770,6 +6806,7 @@ function rCset(){
   $('#cs-bl').onchange=e=>{p.blocked=e.target.checked;save()};
   $('#cs-chat-exp').onclick=()=>iosSheet({title:'导出聊天记录',items:[{label:'导出为 HTML（可阅读，也能再导入）',run:()=>xsjChatExport(cur,'html')},{label:'导出为 JSON',run:()=>xsjChatExport(cur,'json')}]});
   $('#cs-chat-imp').onclick=()=>xsjChatImport(cur);
+  $('#cs-chat-cnt').onclick=()=>{csetPage='count';rChatCount();hbPush('nav')};
   $('#cs-av-char').onclick=()=>avChatPick(false);$('#cs-av-me').onclick=()=>avChatPick(true);
   $('#cs-wall').onclick=()=>pickWall(u=>{cc.wall=u;save();applyChatWall();rCset()});
   {const a=$('#cs-wall-all');if(a)a.onclick=()=>{S.chatWall=cc.wall;save();toast('已应用到所有聊天');rCset()}}
@@ -11318,7 +11355,7 @@ async function xrPlazaDetail(it){const wrap=$('#v-repo .of-wrap');if(!wrap)retur
 }
 
 /* ===== 系统返回 / 边缘滑动返回 =====
-   每打开一层屏幕、设置子页、聊天记忆子页或弹层，就 history.pushState。
+   每打开一层屏幕、设置子页、聊天里的子页或弹层，就 history.pushState。
    系统返回（Android 边缘手势 / 返回键）触发 popstate，走和页内返回按钮同一套关闭逻辑。
    停在主屏时不再压入记录，系统返回可以正常退出。 */
 function hbPush(kind){
@@ -11329,7 +11366,7 @@ function hbPush(kind){
 function hbNavNeed(){
   let n=Math.max(0,(stack.length||1)-1),top=stack[stack.length-1];
   if(top==='settings'&&settingsPage!=='main')n++;
-  if(top==='cset'&&csetPage==='memory')n++;
+  if(top==='cset'&&csetSub())n++;
   return n;
 }
 function hbDropDead(){
@@ -11374,7 +11411,7 @@ function hbHeal(){
   else if(hbN>hbStack.length)hbN=hbStack.length;
 }
 function hbActNav(){
-  if(stack[stack.length-1]==='cset'&&csetPage==='memory'){csetPage='main';rCset();return true}
+  if(stack[stack.length-1]==='cset'&&csetSub()){csetPage='main';rCset();return true}
   if(stack[stack.length-1]==='settings'&&settingsPage!=='main'){settingsPage='main';rSettings();return true}
   if(stack.length<=1 && (!stack.length || stack[0]==='home'))return false;
   stack.pop();go(stack[stack.length-1]||'home',false);return true
@@ -11382,7 +11419,7 @@ function hbActNav(){
 function hbCanBack(){
   hbDropDead();
   if(hbModals.length)return true;
-  if(stack[stack.length-1]==='cset'&&csetPage==='memory')return true;
+  if(stack[stack.length-1]==='cset'&&csetSub())return true;
   if(stack[stack.length-1]==='settings'&&settingsPage!=='main')return true;
   return stack.length>1
 }
@@ -11532,7 +11569,7 @@ addEventListener('popstate',()=>{
       }
     }
     s.type='view';s.el=cur;
-    const subPage=(stack[stack.length-1]==='cset'&&csetPage==='memory');
+    const subPage=(stack[stack.length-1]==='cset'&&csetSub());
     if(!subPage&&stack.length>1){
       const prev=document.getElementById('v-'+stack[stack.length-2]);
       if(prev&&prev!==cur){s.prev=prev;prev.classList.add('on','hb-under');prev.style.transition='none';prev.style.transform='translate3d(-28%,0,0)'}
