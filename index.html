@@ -2404,6 +2404,26 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 [data-theme="dark"] #desktop-customizer .dci-g>*+*::before{background:#2c2c2e}
 [data-theme="dark"] #v-desktopcustom .dc-tabs{background:var(--bg);border-top-color:#2c2c2e}
 [data-theme="dark"] #v-desktopcustom .dc-tabs button.on{color:#fff}
+#desktop-customizer .dci-sw{appearance:none;-webkit-appearance:none;width:44px;height:26px;padding:0;border:0;border-radius:13px;background:#e5e5ea;position:relative;cursor:pointer;flex:none}
+#desktop-customizer .dci-sw:checked{background:#34c759}
+#desktop-customizer .dci-sw:after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:left .15s}
+#desktop-customizer .dci-sw:checked:after{left:20px}
+#desktop-customizer .dci-sw:disabled{opacity:.42;cursor:default}
+#desktop-customizer .dci-row .dci-sw{margin-left:auto}
+[data-theme="dark"] #desktop-customizer .dci-sw{background:#39393d}
+[data-theme="dark"] #desktop-customizer .dci-sw:checked{background:#30d158}
+.home-app-off,
+#v-home .app.home-app-off,
+#v-home .dock>.app.home-app-off,
+#v-home #home-page2 .home-app-grid>.home-app.home-app-off,
+#v-home #home-page3 .page3-apps>.home-app.home-app-off,
+#v-home #home-page4 .p4-apps>.home-app.home-app-off,
+#home-page3 .page3-apps .home-app.home-app-off,
+#home-page4 .p4-apps .home-app.home-app-off{display:none!important}
+#v-home.home-hiding #home-page3 .page3-apps>.home-app:not(.home-app-off){grid-column:auto!important;grid-row:auto!important}
+#v-home.home-hiding #home-page4 .p4-apps>.home-app:not(.home-app-off){grid-column:auto!important;grid-row:auto!important}
+.hp-slide.hp-off{display:none!important}
+#home-dots .dot{cursor:pointer}
 </style>
 <style id="dcw-css">
 .dcw-off{display:none!important}
@@ -3354,7 +3374,7 @@ S.chatsByUser=S.chatsByUser||{};S.memByUser=S.memByUser||{};S.cc=S.cc||{};
  if(!Object.keys(S.chatsByUser).length){S.chatsByUser[first]=S.chats||{};
   if(S.activeUserProfile!==first){const pack={};Object.keys(S.cc).forEach(pid=>{const m={};MEMK.forEach(k=>{if(S.cc[pid][k]!==undefined){m[k]=S.cc[pid][k];delete S.cc[pid][k]}});pack[pid]=m});S.memByUser[first]=pack}}
  (S.posts||[]).forEach(o=>{if(o.pid==='me'&&!o.uid)o.uid=first});
- S.chats=S.chatsByUser[S.activeUserProfile]||(S.chatsByUser[S.activeUserProfile]={})}S.cfg=Object.assign(DEF().cfg,S.cfg);S.me=Object.assign(DEF().me,S.me);S.deco=Object.assign(DEF().deco,S.deco);S.desktop=Object.assign({wallpaper:'',icons:{},widgets:[],order:{}},S.desktop||{});S.desktop.icons=S.desktop.icons||{};S.desktop.widgets=S.desktop.widgets||[];S.desktop.order=S.desktop.order||{};
+ S.chats=S.chatsByUser[S.activeUserProfile]||(S.chatsByUser[S.activeUserProfile]={})}S.cfg=Object.assign(DEF().cfg,S.cfg);S.me=Object.assign(DEF().me,S.me);S.deco=Object.assign(DEF().deco,S.deco);S.desktop=Object.assign({wallpaper:'',icons:{},widgets:[],order:{}},S.desktop||{});S.desktop.icons=S.desktop.icons||{};S.desktop.widgets=S.desktop.widgets||[];S.desktop.order=S.desktop.order||{};S.desktop.hiddenApps=Array.isArray(S.desktop.hiddenApps)?S.desktop.hiddenApps:[];S.desktop.hiddenPages=Array.isArray(S.desktop.hiddenPages)?S.desktop.hiddenPages:[];
 let __saveQueue=Promise.resolve();
 const save=()=>{let serialized;try{serialized=JSON.stringify(S,function(k,v){return k==='chats'&&this===S?undefined:v})}catch(e){console.error('序列化数据失败',e);toast('保存失败：数据无法序列化');return Promise.resolve(false)}
  __saveQueue=__saveQueue.then(async()=>{await __writeStoredState(serialized); // Keep a small compatibility copy only when it fits safely.
@@ -4557,6 +4577,7 @@ function desktopApply(){
  try{deskGlassApply()}catch(e){}
  applyDesktopOrder();
  try{dcFitAll()}catch(e){console.error(e)}
+ try{applyHomeHide()}catch(e){console.error(e)}
  try{window.hdFreeApply&&window.hdFreeApply()}catch(e){console.error(e)}
 }
 function applyDesktopOrder(){const d=S.desktop||{};const defs=[['first',$('.wrap')],['second',$('#home-page2 .home-app-grid')],['dock',$('#v-home .dock')],['p3',$('#home-page3 .page3-apps')],['p4',$('#home-page4 .p4-apps')]];const idOf=x=>x.dataset.homeItem||x.dataset.go||x.dataset.dwId||x.dataset.p3Decor||'';const keyOf=par=>{const f=defs.find(z=>z[1]===par);return f?f[0]:null};const inOrd=(k,id)=>!!(k&&d.order&&Array.isArray(d.order[k])&&d.order[k].includes(id));defs.forEach(([key,par])=>{if(!par)return;const order=d.order&&d.order[key];if(!Array.isArray(order))return;order.forEach(id=>{if(!id)return;let el=[...par.children].find(x=>idOf(x)===id);if(!el)el=desktopHomeItems().find(x=>idOf(x)===id&&isHomeIcon(x)&&x.parentElement!==par&&!inOrd(keyOf(x.parentElement),id));if(el)par.appendChild(el)})})}
@@ -4602,7 +4623,7 @@ function dcIos(){
   sW.append(mk('div','dci-h','添加'),grp(...adds));
   if(hasW){sW.append(mk('div','dci-h','已添加'),grp(list))}else{sW.append(mk('div','dci-f','还没有自定义小组件。'));}
   try{sW.append(...dcGlassUI())}catch(e){console.error(e)}
-  const sMore=mk('section','dci-s');sMore.dataset.dcs='more';try{sMore.append(...dctPackUI())}catch(e){console.error(e)}
+  const sMore=mk('section','dci-s');sMore.dataset.dcs='more';try{sMore.append(...dcHideUI())}catch(e){console.error(e)}try{sMore.append(...dctPackUI())}catch(e){console.error(e)}
   if(intro){intro.className='dci-f';sMore.append(mk('div','dci-h','说明'),intro)}
   reset.className='dci-row dci-red';reset.innerHTML='<span class="l">重置所有桌面美化</span>';
   sMore.append(grp(reset));
@@ -4669,7 +4690,7 @@ function homeDragSetup(home){
     document.body.appendChild(g);el.classList.add('hd-src');
     if(el.classList&&el.classList.contains('dcw')){g.textContent='';imp('background','rgba(255,255,255,.55)');imp('border','1.5px dashed rgba(120,120,120,.85)');imp('border-radius','16px')}
     d={el,g,over:null,side:0,since:0,r};window.__homeDrag=true;
-    d.iv=setInterval(()=>{if(!d)return;const W=window.innerWidth,side=cx<36?-1:cx>W-36?1:0;if(side!==d.side){d.side=side;d.since=Date.now();return}if(side&&Date.now()-d.since>550){const n=homePage+side;if(n>=0&&n<=3){setHomePage(n,true);setOver(null)}d.since=Date.now()+350}},100);
+    d.iv=setInterval(()=>{if(!d)return;const W=window.innerWidth,side=cx<36?-1:cx>W-36?1:0;if(side!==d.side){d.side=side;d.since=Date.now();return}if(side&&Date.now()-d.since>550){const n=homePageStep(side);if(n!==homePage){setHomePage(n,true);setOver(null)}d.since=Date.now()+350}},100);
     if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}
   };
   const move=()=>{if(!d)return;d.g.style.setProperty('transform','translate3d('+(cx-sx)+'px,'+(cy-sy)+'px,0) scale(1.07)','important');setOver(itemAt(cx,cy,d.el))};
@@ -5854,8 +5875,29 @@ function qwPick(i){pickImage(src=>{const im=new Image();im.onload=()=>{const W=7
  box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const el=e.target.closest('.qw-img');if(el){e.preventDefault();qwPick(+el.dataset.qi)}}})})();
 const qwText=$('#qw-text');if(qwText){qwText.addEventListener('click',editDesktopQuote);qwText.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();editDesktopQuote()}})}renderDesktopQuote();
 let homePage=0;
+const DC_LOCK_APPS=['desktopcustom','settings'];
+function dcHideState(){const d=S.desktop=S.desktop||{};d.hiddenApps=Array.isArray(d.hiddenApps)?d.hiddenApps.filter(x=>typeof x==='string'&&x&&!DC_LOCK_APPS.includes(x)):[];d.hiddenPages=[...new Set((Array.isArray(d.hiddenPages)?d.hiddenPages:[]).map(Number).filter(p=>p>=2&&p<=4))];return d}
+function dcAppHomePage(el){if(!el)return 0;if(el.closest('.dock'))return 0;return typeof dcPageNo==='function'?dcPageNo(el):0}
+function dcPageHasLockApp(p){return dcIconEls().some(el=>(el.dataset.go==='desktopcustom'||el.dataset.go==='settings')&&!el.closest('.dock')&&dcAppHomePage(el)===p)}
+function homeVisiblePages(){const hid=new Set(dcHideState().hiddenPages.filter(p=>!dcPageHasLockApp(p)));const vis=[0,1,2,3].filter(i=>i===0||!hid.has(i+1));return vis.length?vis:[0]}
+function homePageStep(dir){const vis=homeVisiblePages();let i=vis.indexOf(homePage);if(i<0)return vis[0];i+=dir<0?-1:1;return vis[Math.max(0,Math.min(vis.length-1,i))]}
+function homePagerPct(){const n=Math.max(1,homeVisiblePages().length);return 100/n}
+function homePagerLayout(){const vis=homeVisiblePages(),n=vis.length,tr=$('#home-track');if(tr){tr.style.flex='0 0 '+(n*100)+'%';tr.style.width=(n*100)+'%'}[...document.querySelectorAll('#home-track > .hp-slide')].forEach((s,i)=>{const off=!vis.includes(i);s.classList.toggle('hp-off',off);if(off){s.style.flex='';s.style.width=''}else{s.style.flex='0 0 '+(100/n)+'%';s.style.width=(100/n)+'%'}});return vis}
+function applyHomeHide(){const d=dcHideState(),hid=new Set(d.hiddenApps);dcIconEls().forEach(el=>{const id=el.dataset.go;el.classList.toggle('home-app-off',!!id&&hid.has(id)&&!DC_LOCK_APPS.includes(id))});const home=$('#v-home');if(home)home.classList.toggle('home-hiding',hid.size>0);homePagerLayout();if(!homeVisiblePages().includes(homePage)&&typeof setHomePage==='function')setHomePage(homeVisiblePages()[0],false)}
+function dcHideAppList(){return [...new Map(dcIconEls().map(el=>[el.dataset.go,{id:el.dataset.go,name:(el.querySelector('span')?el.querySelector('span').textContent:el.textContent||'').trim()||el.dataset.go,page:dcAppHomePage(el),dock:!!el.closest('.dock')}])).values()]}
+function dcHideUI(){
+ const d=dcHideState();
+ const mk=(t,c,h)=>{const e=document.createElement(t);e.className=c;if(h!=null)e.innerHTML=h;return e};
+ const grp=(...n)=>{const e=mk('div','dci-g');n.forEach(x=>x&&e.appendChild(x));return e};
+ const swRow=(label,sub,on,disabled,fn,key)=>{const r=mk('label','dci-row');if(key)r.dataset.dcHide=key;r.innerHTML='<span class="l">'+esc(label)+'</span><span class="r">'+esc(sub||'')+'</span><input type="checkbox" class="dci-sw"'+(on?' checked':'')+(disabled?' disabled':'')+'>';const i=r.querySelector('input');if(!disabled)i.onchange=()=>fn(i.checked);return r};
+ const pageName=p=>p===0?'底部栏':'第'+p+'屏';
+ const appRows=dcHideAppList().map(x=>{const locked=DC_LOCK_APPS.includes(x.id),shown=locked||!d.hiddenApps.includes(x.id);return swRow(x.name,locked?'始终显示':(shown?pageName(x.dock?0:x.page):'已隐藏'),shown,locked,on=>{d.hiddenApps=on?d.hiddenApps.filter(id=>id!==x.id):d.hiddenApps.concat(x.id).filter((id,i,a)=>a.indexOf(id)===i);save();desktopApply();renderDesktopCustomizer();toast(on?'已显示「'+x.name+'」':'已隐藏「'+x.name+'」')},'app:'+x.id)});
+ const pageRows=[1,2,3,4].map(p=>{const locked=p===1||dcPageHasLockApp(p),shown=locked||!d.hiddenPages.includes(p),sub=p===1?'始终显示':dcPageHasLockApp(p)?'含桌面美化或设置，无法隐藏':(shown?'显示中':'已隐藏');return swRow('第'+p+'屏',sub,shown,locked,on=>{if(!on){const vis=homeVisiblePages().filter(i=>i!==p-1);if(!vis.length){toast('至少保留一屏桌面');renderDesktopCustomizer();return}d.hiddenPages=d.hiddenPages.concat(p).filter((n,i,a)=>a.indexOf(n)===i)}else d.hiddenPages=d.hiddenPages.filter(n=>n!==p);save();desktopApply();if(!on&&homePage===p-1)setHomePage(homeVisiblePages()[0],true);renderDesktopCustomizer();toast(on?'已显示第'+p+'屏':'已隐藏第'+p+'屏')},'page:'+p)});
+ const reset=mk('button','dci-row');reset.type='button';reset.dataset.dcHide='reset';reset.innerHTML='<span class="l">全部恢复显示</span>';reset.onclick=()=>{d.hiddenApps=[];d.hiddenPages=[];save();desktopApply();renderDesktopCustomizer();toast('已恢复显示全部 App 和桌面页')};
+ return[mk('div','dci-h','隐藏 App 与桌面页'),grp(...appRows),mk('div','dci-f','关掉开关即可从桌面拿掉不用的软件，功能和数据都还在。桌面美化和设置会一直保留，方便随时改回来。'),mk('div','dci-h','隐藏桌面页'),grp(...pageRows),mk('div','dci-f','隐藏后左右滑动会跳过这一屏，底部圆点只显示还在用的页面。第一屏会一直保留。'),grp(reset),mk('div','dci-f','想一次找回全部软件和页面时，点「全部恢复显示」。')]}
 function p4Render(){const e=$('#p4-text');if(e)e.textContent=(S.desktop&&S.desktop.p4Text)||'Tears are the smallest sea.'}
-function setHomePage(n,anim){homePage=Math.max(0,Math.min(3,Number(n)||0));const tr=$('#home-track');if(tr){tr.classList.toggle('anim',!!anim);tr.style.transform=`translate3d(${-homePage*25}%,0,0)`}$('#home-dots').innerHTML=[0,1,2,3].map(i=>`<span class="dot ${homePage===i?'active':''}"></span>`).join('');p4Render()}setupDesktopGestures();
+function setHomePage(n,anim){const vis=homePagerLayout();n=Math.max(0,Math.min(3,Number(n)||0));if(!vis.includes(n)){let best=vis[0],bd=99;vis.forEach(p=>{const d=Math.abs(p-n);if(d<bd){bd=d;best=p}});n=best}homePage=n;const vi=Math.max(0,vis.indexOf(homePage)),pct=100/Math.max(1,vis.length);const tr=$('#home-track');if(tr){tr.classList.toggle('anim',!!anim);tr.style.transform=`translate3d(${-vi*pct}%,0,0)`}$('#home-dots').innerHTML=vis.map(i=>`<span class="dot ${homePage===i?'active':''}" data-hp="${i}" role="button" aria-label="第${i+1}屏"></span>`).join('');p4Render()}setupDesktopGestures();
+(function(){const dots=$('#home-dots');if(!dots||dots.dataset.hpTap)return;dots.dataset.hpTap=1;dots.addEventListener('click',e=>{const d=e.target.closest('[data-hp]');if(!d)return;setHomePage(+d.dataset.hp,true)})})();
 function p3UpdateCalendar(){const d=new Date(),grid=$('#p3-cal-grid'),title=$('#p3-cal-yearmonth');if(!grid||!title)return;title.textContent=`${d.getFullYear()}年${d.getMonth()+1}月`;const weekdays=['日','一','二','三','四','五','六'];const first=new Date(d.getFullYear(),d.getMonth(),1).getDay();const count=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();grid.innerHTML=weekdays.map(x=>`<span class="p3-cal-weekday">${x}</span>`).join('');for(let i=0;i<first;i++)grid.insertAdjacentHTML('beforeend','<span class="p3-cal-date empty"></span>');for(let day=1;day<=count;day++){const date=new Date(d.getFullYear(),d.getMonth(),day);const weekend=date.getDay()===0||date.getDay()===6;grid.insertAdjacentHTML('beforeend',`<span class="p3-cal-date ${weekend?'weekend':''} ${day===d.getDate()?'today':''}">${day}</span>`)} }
 function p3RenderChatHead(){const d=S.desktop||{},av=$('#p3-avatar'),title=$('#p3-chat-title'),sub=$('#p3-chat-subtitle');if(title)title.textContent=d.p3ChatTitle||'iMessage';if(sub)sub.textContent=d.p3ChatSubtitle||'对话预览 · 点击编辑';if(av){av.innerHTML='';if(d.p3ChatAvatar){const img=document.createElement('img');img.src=d.p3ChatAvatar;img.alt='对话头像';av.appendChild(img)}else av.textContent=d.p3ChatAvatarEmoji||'♡'}}
 p3UpdateCalendar();p3RenderChatHead();
@@ -5865,8 +5907,8 @@ $$('#home-page3 [data-p3-decor],#home-page4 [data-p3-decor]').forEach(el=>el.add
 
 (function(){const home=$('#v-home'),tr=$('#home-track'),pg=$('#home-pager');let sx=0,sy=0,st=0,mode=0,dx=0,moved=false;
 home.addEventListener('touchstart',e=>{if(e.touches.length!==1){mode=0;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();mode=1;dx=0},{passive:true});
-home.addEventListener('touchmove',e=>{if(!mode||window.__homeDrag)return;const p=e.touches[0],mx=p.clientX-sx,my=p.clientY-sy;if(mode===1){if(Math.abs(mx)<8&&Math.abs(my)<8)return;mode=Math.abs(mx)>Math.abs(my)*1.2?2:3}if(mode!==2)return;dx=mx;if((homePage===0&&dx>0)||(homePage===3&&dx<0))dx*=.3;tr.classList.remove('anim');tr.style.transform=`translate3d(calc(${-homePage*25}% + ${dx}px),0,0)`},{passive:true});
-const end=()=>{if(mode!==2||window.__homeDrag){mode=0;return}mode=0;const w=pg.offsetWidth||360,v=dx/Math.max(1,Date.now()-st);let n=homePage;if(Math.abs(dx)>w*.22||(Math.abs(v)>.4&&Math.abs(dx)>24))n+=dx<0?1:-1;moved=true;setTimeout(()=>{moved=false},350);setHomePage(n,true)};
+home.addEventListener('touchmove',e=>{if(!mode||window.__homeDrag)return;const p=e.touches[0],mx=p.clientX-sx,my=p.clientY-sy;if(mode===1){if(Math.abs(mx)<8&&Math.abs(my)<8)return;mode=Math.abs(mx)>Math.abs(my)*1.2?2:3}if(mode!==2)return;dx=mx;const vis=homeVisiblePages(),vi=Math.max(0,vis.indexOf(homePage)),pct=homePagerPct();if((vi===0&&dx>0)||(vi===vis.length-1&&dx<0))dx*=.3;tr.classList.remove('anim');tr.style.transform=`translate3d(calc(${-vi*pct}% + ${dx}px),0,0)`},{passive:true});
+const end=()=>{if(mode!==2||window.__homeDrag){mode=0;return}mode=0;const w=pg.offsetWidth||360,v=dx/Math.max(1,Date.now()-st);let n=homePage;if(Math.abs(dx)>w*.22||(Math.abs(v)>.4&&Math.abs(dx)>24))n=homePageStep(dx<0?1:-1);moved=true;setTimeout(()=>{moved=false},350);setHomePage(n,true)};
 home.addEventListener('touchend',end,{passive:true});home.addEventListener('touchcancel',end,{passive:true});
 home.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation()}},true)})();
 (function(){const D='Tears are the smallest sea.',bar=$('#p4-bar');if(!bar)return;
@@ -11130,7 +11172,7 @@ addEventListener('message',e=>{
  if(m.t==='lp'){if(fr.inst){const pg=fr.host.closest('#home-page3')?3:fr.host.closest('#home-page4')?4:0,fb=fr.f.getBoundingClientRect();if(pg&&window.__hdExt){fr.drag=1;window.__hdExt.start(fr.host,fb.left+(+m.x||0),fb.top+(+m.y||0))}else dcwMenu(fr.host)}}
   else if(m.t==='dm'){if(fr.drag&&window.__hdExt){const fb=fr.f.getBoundingClientRect();window.__hdExt.move(fb.left+(+m.x||0),fb.top+(+m.y||0))}}
   else if(m.t==='de'){if(fr.drag&&window.__hdExt){fr.drag=0;window.__hdExt.end(!m.c)}}
- else if(m.t==='swipe'){if(!fr.preview){const n=homePage+m.d;if(n>=0&&n<=3)setHomePage(n,true)}}
+ else if(m.t==='swipe'){if(!fr.preview){const n=homePageStep(m.d);if(n!==homePage)setHomePage(n,true)}}
  else if(m.t==='music')dcwMusicCmd(m);
  else if(m.t==='store'){if(fr.inst){const d=dcwD();d.wstore=d.wstore||{};const o=d.wstore[fr.inst.id]=d.wstore[fr.inst.id]||{},k=String(m.k).slice(0,60),old=o[k];o[k]=m.v;if(JSON.stringify(o).length>40000){if(old===undefined)delete o[k];else o[k]=old;toast('这个组件的存储已满')}else{clearTimeout(dcwSv);dcwSv=setTimeout(save,500)}}}
  else if(m.t==='height'){const h=Math.max(40,Math.min(900,+m.h||0));if(h)fr.host.style.height=h+'px'}
@@ -11355,7 +11397,7 @@ function dctImportText(txt){
  if(!o||o.app!=='xsj-desktop-theme'||!o.desktop||typeof o.desktop!=='object'){toast('不是有效的美化包');return false}
  const c=dctClean(o.desktop),nm=String(o.name||'').slice(0,40)||'未命名',nI=Object.keys(c.icons).length;
  if(!confirm('导入美化包「'+nm+'」？\n\n壁纸：'+(c.wallpaper?'有':'无')+'　图标：'+nI+' 个　小组件：'+c.widgets.length+' 个　自定义组件：'+c.wlib.length+' 个\n\n会替换你现在的壁纸、图标、小组件、自定义组件和摆放位置，天气城市等个人设置不受影响。\n建议先「导出当前桌面美化」留个备份。\n\n美化包里的自定义组件带有代码，在沙盒里运行，只导入你信任的来源。'))return false;
- const old=S.desktop||{},keep={};['wxData','wxCity','wxLat','wxLon'].forEach(k=>{if(old[k]!==undefined)keep[k]=old[k]});
+ const old=S.desktop||{},keep={};['wxData','wxCity','wxLat','wxLon','hiddenApps','hiddenPages'].forEach(k=>{if(old[k]!==undefined)keep[k]=old[k]});
  S.desktop=Object.assign({},c,keep);
  Promise.resolve(save()).then(ok=>{if(ok===false)return;toast('已导入，正在刷新…');setTimeout(()=>location.reload(),600)});
  return true}
